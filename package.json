@@ -1,0 +1,61 @@
+{
+  "name": "vscode-cypress-runner",
+  "displayName": "Cypress Runner",
+  "description": "Run Cypress tests from the gutter with play icons",
+  "version": "0.1.0",
+  "publisher": "cypressRunner",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Testing"
+  ],
+  "activationEvents": [
+    "onStartupFinished",
+    "workspaceContains:**/cypress.config.*",
+    "workspaceContains:**/*.cy.js",
+    "workspaceContains:**/*.cy.jsx",
+    "workspaceContains:**/*.cy.ts",
+    "workspaceContains:**/*.cy.tsx"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "configuration": {
+      "title": "Cypress Runner",
+      "properties": {
+        "cypressRunner.cypressCommand": {
+          "type": "string",
+          "default": "npx cypress run",
+          "description": "Command to run Cypress (e.g., npx cypress run, yarn cypress run)"
+        },
+        "cypressRunner.browser": {
+          "type": "string",
+          "default": "",
+          "description": "Browser to use for running tests (e.g., chrome, firefox, electron)"
+        },
+        "cypressRunner.grepInstalled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Whether @cypress/grep is installed (required for test-level filtering)"
+        },
+        "cypressRunner.projectRoot": {
+          "type": "string",
+          "default": "",
+          "description": "Root folder for Cypress project (relative to workspace). Leave empty to use workspace root."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "lint": "eslint src --ext ts",
+    "package": "vsce package"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "@types/vscode": "^1.85.0",
+    "typescript": "^5.3.0"
+  }
+}
