@@ -27,14 +27,14 @@ export function createTestController(): vscode.TestController {
   return controller;
 }
 
-export function setupWatchers(): vscode.Disposable[] {
+export function setupWatchers(onSpecsChanged?: { refresh(): void }): vscode.Disposable[] {
   const disposables: vscode.Disposable[] = [];
 
   // Watch for spec file changes on disk
   const watcher = vscode.workspace.createFileSystemWatcher('**/*.cy.{js,ts,jsx,tsx}');
-  watcher.onDidCreate(uri => onFileChanged(uri));
+  watcher.onDidCreate(uri => { onFileChanged(uri); onSpecsChanged?.refresh(); });
   watcher.onDidChange(uri => onFileChanged(uri));
-  watcher.onDidDelete(uri => onFileDeleted(uri));
+  watcher.onDidDelete(uri => { onFileDeleted(uri); onSpecsChanged?.refresh(); });
   disposables.push(watcher);
 
   // Watch for open document edits (live updates)

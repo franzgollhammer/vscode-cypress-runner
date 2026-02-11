@@ -21,6 +21,39 @@
   ],
   "main": "./out/extension.js",
   "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "cypressRunner",
+          "title": "Cypress Runner",
+          "icon": "resources/cypress-icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "cypressRunner": [
+        {
+          "id": "cypressRunnerSpecs",
+          "name": "Spec Files"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "cypressRunner.refreshSpecs",
+        "title": "Refresh Spec Files",
+        "icon": "$(refresh)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "cypressRunner.refreshSpecs",
+          "when": "view == cypressRunnerSpecs",
+          "group": "navigation"
+        }
+      ]
+    },
     "configuration": {
       "title": "Cypress Runner",
       "properties": {

@@ -145,6 +145,25 @@ function isPreferredConfig(filePath: string, projectRoot: string, subdir: string
   return new RegExp(`^${subdir}/cypress\\.config\\.(ts|js|mjs|cjs)$`).test(rel);
 }
 
+export function isGrepPluginAvailable(): boolean {
+  const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
+  if (!workspaceFolder) {
+    return false;
+  }
+
+  const config = vscode.workspace.getConfiguration('cypressRunner');
+  const explicit = config.inspect<boolean>('grepInstalled');
+  // If user explicitly set the value, respect it
+  if (explicit?.workspaceValue !== undefined || explicit?.globalValue !== undefined) {
+    return config.get<boolean>('grepInstalled', false);
+  }
+
+  // Auto-detect: check node_modules for @cypress/grep
+  const projectRoot = getProjectRootPath(workspaceFolder);
+  const grepPkg = path.join(projectRoot, 'node_modules', '@cypress', 'grep', 'package.json');
+  return fs.existsSync(grepPkg);
+}
+
 function toPosixPath(input: string): string {
   return input.split(path.sep).join('/');
 }

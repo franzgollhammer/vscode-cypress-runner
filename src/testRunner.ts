@@ -1,6 +1,8 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
-import { getConfig, resolveCypressConfigFile } from './config.js';
+import * as fs from 'fs';
+import * as os from 'os';
+import { getConfig, resolveCypressConfigFile, isGrepPluginAvailable } from './config.js';
 
 const TERMINAL_NAME = 'Cypress Runner';
 
@@ -38,7 +40,7 @@ export async function runTests(
 
 function buildCommand(
   item: vscode.TestItem,
-  config: { cypressCommand: string; browser: string; grepInstalled: boolean; projectRoot: string },
+  config: { cypressCommand: string; browser: string; projectRoot: string },
   configFile: string | undefined,
 ): string | undefined {
   const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
@@ -90,11 +92,22 @@ function buildCommand(
     const specPath = fileItem.uri.fsPath;
     cmd += ` --spec "${specPath}"`;
 
-    if (config.grepInstalled && titleParts.length > 0) {
-      const grepTitle = titleParts.join(' ');
-      // Escape special regex chars in the title for grep
-      const escaped = escapeGrep(grepTitle);
-      cmd += ` --env grep="${escaped}"`;
+    if (titleParts.length > 0) {
+      if (isGrepPluginAvailable()) {
+        const grepTitle = titleParts.join(' ');
+        const escaped = escapeGrep(grepTitle);
+        cmd += ` --env grep="${escaped}"`;
+      } else if (item.range) {
+        // Fallback: inject .only temporarily, run, then revert
+        const line = item.range.start.line;
+        const type = itemData?.type === 'suite' ? 'suite' : 'test';
+
+        if (config.browser) {
+          cmd += ` --browser ${config.browser}`;
+        }
+
+        return wrapWithOnlyInjection(cmd, specPath, line, type);
+      }
     }
   }
 
@@ -119,6 +132,52 @@ function resolveProjectRoot(
   }
 
   return workspaceFolder.uri.fsPath;
+}
+
+function wrapWithOnlyInjection(
+  cypressCmd: string,
+  specPath: string,
+  line: number,
+  type: 'test' | 'suite',
+): string {
+  const helperPath = ensureHelperScript();
+  const p = JSON.stringify(specPath);
+  const h = JSON.stringify(helperPath);
+  return `node ${h} inject ${p} ${line} ${type} && ${cypressCmd}; node ${h} revert ${p}`;
+}
+
+let helperScriptPath: string | undefined;
+
+function ensureHelperScript(): string {
+  if (helperScriptPath && fs.existsSync(helperScriptPath)) {
+    return helperScriptPath;
+  }
+
+  const script = `
+const fs = require('fs');
+const [,, action, specPath, lineStr, type] = process.argv;
+const bakPath = specPath + '.cypress-runner-bak';
+
+if (action === 'inject') {
+  const line = parseInt(lineStr, 10);
+  fs.copyFileSync(specPath, bakPath);
+  const lines = fs.readFileSync(specPath, 'utf8').split('\\n');
+  const re = type === 'suite'
+    ? /\\b(describe|context)(\\s*\\()/
+    : /\\b(it|specify)(\\s*\\()/;
+  lines[line] = lines[line].replace(re, '$1.only$2');
+  fs.writeFileSync(specPath, lines.join('\\n'));
+} else if (action === 'revert') {
+  if (fs.existsSync(bakPath)) {
+    fs.copyFileSync(bakPath, specPath);
+    fs.unlinkSync(bakPath);
+  }
+}
+`.trimStart();
+
+  helperScriptPath = path.join(os.tmpdir(), 'cypress-runner-only-helper.js');
+  fs.writeFileSync(helperScriptPath, script);
+  return helperScriptPath;
 }
 
 function escapeGrep(title: string): string {
